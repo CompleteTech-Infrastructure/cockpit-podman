@@ -1,0 +1,75 @@
+{
+ "config_sha256": "06c33ba1e49aafdf8cd56813a9b1ac3c193bba6dc7d026f9adc9e6a12b142214",
+ "fingerprint": "cf27c38ed54069e1d1e12ff8750f12a58753756a6ac77576f7e7c7e050d09869",
+ "inputs": {
+  "description": "Cockpit UI for podman containers",
+  "icon_sha256": "c20be866cb8ab115de480c9450a79ba48bff24a89cc6fa8c88e9e1094275b98d",
+  "language": "JavaScript",
+  "license": "LGPL-2.1",
+  "override_sha256": null,
+  "owner": "CompleteTech-Infrastructure",
+  "repo": "cockpit-podman",
+  "topics": [
+   "cockpit",
+   "containers",
+   "linux",
+   "podman",
+   "systemd",
+   "web-ui"
+  ],
+  "type": "fork",
+  "visibility": "public"
+ },
+ "outputs": {
+  "banner.png": {
+   "bytes": 141685,
+   "chips": [
+    {
+     "box": [
+      520,
+      243.0,
+      130.7,
+      38
+     ],
+     "kind": "key",
+     "source": "cli",
+     "text": "JavaScript"
+    },
+    {
+     "box": [
+      662.7,
+      243.0,
+      158.6,
+      38
+     ],
+     "kind": "attr",
+     "source": "cli",
+     "text": "Infrastructure"
+    },
+    {
+     "box": [
+      833.4,
+      243.0,
+      133.5,
+      38
+     ],
+     "kind": "attr",
+     "source": "cli",
+     "text": "Containers"
+    }
+   ],
+   "fingerprint": "cf27c38ed54069e1d1e12ff8750f12a58753756a6ac77576f7e7c7e050d09869",
+   "icon_source": "cli",
+   "px": [
+    2560,
+    720
+   ],
+   "repository_id": 1362164894,
+   "scale": 2,
+   "sha256": "09aef0f7b6b138b7f387761163d8976e6a5b3d64f3bb0e233b09cd4e615cf48c"
+  }
+ },
+ "schema": 1,
+ "skill_version": "1.0.0",
+ "standard": "ct-std-v1"
+}

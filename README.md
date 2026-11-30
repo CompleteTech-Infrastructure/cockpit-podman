@@ -1,3 +1,5 @@
+![Three blue outlined isometric cubes in a triangle cluster, the upper cube with a gold top face, small azure dots, on a pale background](docs/images/banner.png)
+
 > **About this fork.** This is a fork of [cockpit-project/cockpit-podman](https://github.com/cockpit-project/cockpit-podman).
 > It adds a container health view: per-owner-context health and freshness, scheduler failures
 > (a read-only helper, `src/health-scheduler.py`, reads systemd schedule metadata), and a fix so a quadlet
