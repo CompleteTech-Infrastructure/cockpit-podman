@@ -15,28 +15,13 @@ const fixture = JSON.parse(await readFile(resolve(here, "scheduler-refresh-fixtu
 // same-UID reconnect. The production guard must run before that stale frame
 // can replace the new connection's pending batch or cancel its timer.
 const applicationSource = await readFile(resolve(here, "../src/app.jsx"), "utf8");
-// cockpit.spawn().input(message) closes the stream by default. The scheduler
-// collector must keep its identity write open and send one explicit EOF with
-// the following null input; otherwise the bridge receives duplicate `done`
-// controls when the transport is already closing.
-assert.equal((applicationSource.match(/process\.input\(JSON\.stringify\(identity\), true\);/g) || []).length, 1);
-assert.equal((applicationSource.match(/process\.input\(JSON\.stringify\(identity\)\);/g) || []).length, 0);
-const bridgeControls = [];
-const schedulerProcess = {
-    input(message, stream) {
-        if (!stream)
-            bridgeControls.push({ control: "done" });
-        else
-            bridgeControls.push({ data: message });
-    },
-};
-const schedulerIdentity = { containers: [] };
-schedulerProcess.input(JSON.stringify(schedulerIdentity), true);
-schedulerProcess.input(null);
-assert.deepEqual(bridgeControls, [
-    { data: JSON.stringify(schedulerIdentity) },
-    { control: "done" },
-]);
+// The production collector sends the identity with the stream open, then a single EOF.
+const collectorStart = applicationSource.indexOf("    async updateSchedulerCoverage(");
+const collectorEnd = applicationSource.indexOf("\n    queueContainerStats(", collectorStart);
+assert.ok(collectorStart >= 0 && collectorEnd > collectorStart);
+const collectorInputs = Array.from(applicationSource.slice(collectorStart, collectorEnd)
+        .matchAll(/process\.input\((.*)\);/g), ([, input]) => input);
+assert.deepEqual(collectorInputs, ["JSON.stringify(identity), true", "null"]);
 // Exercise the production inventory mapping with a real list-shaped one-shot.
 const inventoryMapperStart = applicationSource.indexOf("const containerFromInventory =");
 const inventoryMapperEnd = applicationSource.indexOf("\n// sort order", inventoryMapperStart);
@@ -386,16 +371,21 @@ await Promise.all([queuedOwner.promise, waitingOwner.promise]);
 // queued call before it can start later and re-saturate the connection.
 const requestGate = new RequestConcurrencyGate(1);
 let requestStarts = 0;
-const heldRequest = requestGate.run(async () => {
+let releaseHeldRequest;
+const held = new Promise(resolve => { releaseHeldRequest = resolve; });
+const heldRequest = requestGate.run(() => {
     requestStarts++;
-    await new Promise(resolveResponse => setTimeout(resolveResponse, 4));
+    return held;
 });
 const canceledRequest = requestGate.run(async () => {
     requestStarts++;
 });
 canceledRequest.close("timeout");
 await assert.rejects(canceledRequest, /timeout/);
+const followingRequest = requestGate.run(() => "ready");
+releaseHeldRequest();
 await heldRequest;
+assert.equal(await followingRequest, "ready");
 assert.equal(requestStarts, 1);
 
 const activeRequestGate = new RequestConcurrencyGate(1);
