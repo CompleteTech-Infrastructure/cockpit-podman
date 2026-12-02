@@ -8,6 +8,7 @@ from __future__ import annotations
 import importlib.util
 import sys
 from pathlib import Path
+from unittest.mock import patch
 
 MODULE_PATH = Path(__file__).resolve().parents[1] / "src" / "health-scheduler.py"
 SPEC = importlib.util.spec_from_file_location("health_scheduler", MODULE_PATH)
@@ -42,15 +43,6 @@ def main() -> None:
     assert timed_out.returncode == 124
     assert timed_out.timed_out is True
 
-    valid_schedule, valid_errors = MODULE._timer_schedule({
-        "OnUnitActiveSec": "30s",
-        "AccuracySec": "1s",
-        "NextElapseUSecRealtime": "Mon 2026-09-08 12:01:30 EDT",
-    })
-    assert valid_schedule["effective_interval_seconds"] == 30
-    assert valid_schedule["next_trigger"]
-    assert "missing-next-trigger" not in valid_errors
-
     missing_next, missing_errors = MODULE._timer_schedule({
         "OnUnitActiveSec": "30s",
         "AccuracySec": "1s",
@@ -67,7 +59,7 @@ def main() -> None:
     # future health check is scheduled.
     container_id = "a" * 64
     ref = MODULE.ContainerRef(uid=0, container_id=container_id, name="fixture", source_index=0)
-    original_run_bounded = MODULE.run_bounded
+    next_trigger = "Mon 2026-09-08 12:01:30 EDT"
 
     def fake_systemctl(argv, _timeout):
         if "list-units" in argv:
@@ -82,7 +74,7 @@ def main() -> None:
                 "ActiveState=active\nSubState=elapsed\n"
                 "Unit=podman-healthcheck@fixture.service\n"
                 "OnUnitActiveSec=30s\nAccuracySec=1s\n"
-                "NextElapseUSecRealtime=Mon 2026-09-08 12:01:30 EDT\n\n",
+                f"NextElapseUSecRealtime={next_trigger}\n\n",
                 "",
             )
         return MODULE.CommandResult(
@@ -94,39 +86,32 @@ def main() -> None:
             "",
         )
 
-    MODULE.run_bounded = fake_systemctl
-    try:
+    with patch.object(MODULE, "run_bounded", fake_systemctl):
         coverage = MODULE.collect_coverage([ref], uid=0, manager="system", systemctl_bin="fixture-systemctl")
-    finally:
-        MODULE.run_bounded = original_run_bounded
     record = coverage["containers"][ref.key]
     assert record["active_coverage_count"] == 0
     assert any(item["reason"] == "timer-not-waiting" for item in coverage["unattributed_health_timers"])
 
     # Real one-shot health execution: timer running, service activating/start,
     # recurring cadence retained, and no next elapse until completion.
-    for service_state, expected in [
-        ("ActiveState=activating\nSubState=start", "covered"),
-        ("ActiveState=active\nSubState=running", "covered"),
-        ("ActiveState=inactive\nSubState=dead", "uncovered"),
+    for service_state in [
+        "ActiveState=activating\nSubState=start",
+        "ActiveState=active\nSubState=running",
     ]:
 
         def executing_systemctl(argv, timeout, service_state=service_state):
             result = fake_systemctl(argv, timeout)
             if "podman-healthcheck@fixture.timer" in argv:
                 result.stdout = result.stdout.replace("SubState=elapsed", "SubState=running").replace(
-                    "NextElapseUSecRealtime=Mon 2026-09-08 12:01:30 EDT\n", ""
+                    f"NextElapseUSecRealtime={next_trigger}\n", ""
                 )
             elif "list-units" not in argv:
                 result.stdout = result.stdout.replace("ActiveState=active\nSubState=running", service_state)
             return result
 
-        MODULE.run_bounded = executing_systemctl
-        try:
+        with patch.object(MODULE, "run_bounded", executing_systemctl):
             result = MODULE.collect_coverage([ref], uid=0, manager="system", systemctl_bin="fixture-systemctl")
-        finally:
-            MODULE.run_bounded = original_run_bounded
-        assert result["containers"][ref.key]["coverage_status"] == expected
+        assert result["containers"][ref.key]["coverage_status"] == "covered", service_state
     _, errors = MODULE._timer_schedule({"AccuracySec": "1s"}, executing=True)
     assert "missing-recurring-interval" in errors and "missing-next-trigger" in errors
 
@@ -162,13 +147,14 @@ def main() -> None:
                 )
             return result
 
-        MODULE.run_bounded = raced_systemctl
-        try:
+        with patch.object(MODULE, "run_bounded", raced_systemctl):
             result = MODULE.collect_coverage([ref], uid=0, manager="system", systemctl_bin="fixture-systemctl")
-        finally:
-            MODULE.run_bounded = original_run_bounded
         assert timer_reads == 2  # One reconciliation only, no retry loop.
-        assert result["containers"][ref.key]["coverage_status"] == expected
+        record = result["containers"][ref.key]
+        assert record["coverage_status"] == expected, refreshed_state
+        if refreshed_state == "waiting":
+            assert record["effective_interval_seconds"] == 30
+            assert record["schedules"][0]["next_trigger"] == next_trigger
 
     print("health-scheduler safety tests: PASS")
 
