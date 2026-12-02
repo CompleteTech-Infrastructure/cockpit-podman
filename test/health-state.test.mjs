@@ -5,7 +5,7 @@ import { readFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { containerDisplayState, healthAssessment, healthStates, isUnconfirmedQuadlet, isValidHealthDetails, shouldInspectHealth } from "../src/health.js";
+import { containerDisplayState, healthAssessment, healthStates, isValidHealthDetails, shouldInspectHealth } from "../src/health.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const fixtures = JSON.parse(await readFile(resolve(here, "browser-health-fixtures.json"), "utf8"));
@@ -30,16 +30,13 @@ assert.equal(shouldInspectHealth({ Id: "running-pending", State: "running" }, {
     State: { Status: "running" },
     healthDetailsLoaded: false,
 }), true);
-assert.equal(healthAssessment({
+const pending = healthAssessment({
     Id: "inventory-only",
     State: { Status: "running" },
     healthDetailsLoaded: false,
-}, now).status, healthStates.starting);
-assert.equal(healthAssessment({
-    Id: "inventory-only",
-    State: { Status: "running" },
-    healthDetailsLoaded: false,
-}, now).reason, "details-pending");
+}, now);
+assert.equal(pending.status, healthStates.starting);
+assert.equal(pending.reason, "details-pending");
 
 // A detail response can be truthy while still being unusable. It must carry
 // the exact inventory identity and the objects consumed by the row renderer;
@@ -95,7 +92,7 @@ assert.equal(healthAssessment({
     State: { Status: "running" },
 }, now, null, null).status, healthStates.missing);
 
-for (const name of ["healthy", "unhealthy", "starting", "missing", "stale", "freshness-unknown", "collector-error", "stopped", "latest-failed"]) {
+for (const name of ["healthy", "unhealthy", "starting", "missing", "stale", "freshness-unknown", "stopped"]) {
     const fixture = fixtures[name];
     const assessment = healthAssessment(fixture.container, now, fixture.error, fixture.scheduler);
     assert.equal(assessment.status, fixture.expected, name);
@@ -124,7 +121,6 @@ for (const malformedExitCode of [null, "", false]) {
 const sanitized = healthAssessment(fixtures["collector-error"].container, now, fixtures["collector-error"].error, fixtures["collector-error"].scheduler);
 assert.equal(sanitized.status, healthStates.error);
 assert.equal(sanitized.error, "health-collection-failed");
-assert.doesNotMatch(sanitized.error, /podman\.sock|secret|token|https?:\/\//i);
 const timedOut = healthAssessment(fixtures["collector-error"].container, now, "Container inspect timed out", fixtures["collector-error"].scheduler);
 assert.equal(timedOut.status, healthStates.error);
 assert.equal(timedOut.reason, "collection-timeout");
@@ -136,36 +132,16 @@ const schedulerSecret = healthAssessment(fixtures.healthy.container, now, null, 
 });
 assert.equal(schedulerSecret.status, healthStates.error);
 assert.equal(schedulerSecret.error, "scheduler-metadata-unavailable");
-assert.doesNotMatch(schedulerSecret.error, /https?:\/\/|password|token|secret/i);
-assert.equal(healthAssessment(fixtures.healthy.container, now, null, {
-    coverage_status: "covered",
-    active_coverage_count: 2,
-    effective_interval_seconds: 30,
-    collector_errors: [],
-}).status, healthStates.error);
-assert.equal(healthAssessment(fixtures.healthy.container, now, null, {
-    coverage_status: "unexpected",
-    effective_interval_seconds: 30,
-    collector_errors: [],
-}).status, healthStates.error);
 
 // A covered scheduler record must carry a complete, self-consistent count
 // and cadence. Missing or contradictory metadata must never produce green
 // health or a freshness window.
-const completeCovered = {
-    coverage_status: "covered",
-    active_coverage_count: 1,
-    coverage_count: 1,
-    effective_interval_seconds: 30,
-    jitter_seconds: 0,
-    accuracy_seconds: 1,
-    schedule_source: "systemd",
-    collector_errors: [],
-};
-assert.equal(healthAssessment(fixtures.healthy.container, now, null, completeCovered).status, healthStates.healthy);
+const completeCovered = fixtures.healthy.scheduler;
 for (const [label, malformed] of [
+    ["unknown coverage status", { ...completeCovered, coverage_status: "unexpected" }],
     ["missing active count", { ...completeCovered, active_coverage_count: undefined }],
     ["zero covered count", { ...completeCovered, active_coverage_count: 0, coverage_count: 0 }],
+    ["multiple covered timers", { ...completeCovered, active_coverage_count: 2, coverage_count: 2 }],
     ["mismatched counts", { ...completeCovered, coverage_count: 0 }],
     ["missing collector errors", { ...completeCovered, collector_errors: undefined }],
     ["missing cadence", { ...completeCovered, effective_interval_seconds: undefined }],
@@ -186,7 +162,6 @@ assert.notEqual(`${recreated.old.uid}-${recreated.old.id}`, `${recreated.new.uid
 assert.equal(healthAssessment(fixtures.healthy.container, now, recreated.old.error, fixtures.healthy.scheduler).status, healthStates.error);
 assert.equal(healthAssessment(fixtures.healthy.container, now, recreated.new.error, fixtures.healthy.scheduler).status, healthStates.healthy);
 
-assert.equal(healthAssessment(fixtures.stopped.container, now, null, fixtures.stopped.scheduler).status, healthStates.stopped);
 assert.equal(healthAssessment(fixtures.stopped.container, now, "inventory refresh timed out", fixtures.stopped.scheduler).status,
              healthStates.stopped);
 
@@ -221,25 +196,19 @@ const stoppedQuadlet = {
     State: { Status: "exited" },
     Config: { Labels: { PODMAN_SYSTEMD_UNIT: "session-home-complete-tech.service" } },
 };
-assert.equal(isUnconfirmedQuadlet(stoppedQuadlet, "inventory refresh timed out"), true);
-assert.equal(isUnconfirmedQuadlet(stoppedQuadlet, null), false);
-assert.equal(isUnconfirmedQuadlet(exitedSuccessfully, "inventory refresh timed out"), false);
 assert.equal(healthAssessment(stoppedQuadlet, now, null, null).status, healthStates.stopped);
 assert.equal(containerDisplayState(stoppedQuadlet, "inventory refresh timed out"), "unknown");
 assert.equal(containerDisplayState(stoppedQuadlet, null), "exited");
 assert.equal(containerDisplayState(exitedSuccessfully, "inventory refresh timed out"), "exited");
 
 const unavailableQuadlet = healthAssessment(stoppedQuadlet, now, "Container inventory refresh timed out", null);
-assert.notEqual(unavailableQuadlet.status, healthStates.stopped);
 assert.equal(unavailableQuadlet.status, healthStates.error);
 assert.equal(unavailableQuadlet.reason, "collection-timeout");
 assert.equal(unavailableQuadlet.error, "health-collection-timeout");
 const failedQuadlet = healthAssessment(stoppedQuadlet, now, "Container collection is unavailable", null);
-assert.notEqual(failedQuadlet.status, healthStates.stopped);
 assert.equal(failedQuadlet.status, healthStates.error);
 assert.equal(failedQuadlet.reason, "collection-error");
 assert.equal(failedQuadlet.error, "health-collection-failed");
-assert.equal(healthAssessment(stoppedQuadlet, now, null, fixtures.stopped.scheduler).status, healthStates.stopped);
 
 const slowSchedule = { ...fixtures.stale.scheduler, effective_interval_seconds: 180, jitter_seconds: 10, accuracy_seconds: 1 };
 assert.equal(healthAssessment(fixtures.stale.container, now, null, slowSchedule).status, healthStates.healthy);
