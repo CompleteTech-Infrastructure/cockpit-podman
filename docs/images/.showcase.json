@@ -1,5 +1,42 @@
 {
  "config_sha256": "06c33ba1e49aafdf8cd56813a9b1ac3c193bba6dc7d026f9adc9e6a12b142214",
+ "evidence": {
+  "config_sha256": "06c33ba1e49aafdf8cd56813a9b1ac3c193bba6dc7d026f9adc9e6a12b142214",
+  "inputs": {
+   "description": "Cockpit UI for podman containers",
+   "icon_sha256": "c20be866cb8ab115de480c9450a79ba48bff24a89cc6fa8c88e9e1094275b98d",
+   "language": "JavaScript",
+   "license": "LGPL-2.1",
+   "override_sha256": null,
+   "owner": "CompleteTech-Infrastructure",
+   "repo": "cockpit-podman",
+   "topics": [
+    "cockpit",
+    "containers",
+    "linux",
+    "podman",
+    "systemd",
+    "web-ui"
+   ],
+   "type": "fork",
+   "visibility": "public"
+  },
+  "missing": [
+   "file:docs/images/card.svg",
+   "record:docs/images/card.svg"
+  ],
+  "outputs": {
+   "README.md": {
+    "sha256": "109666e85804d76c3e222a68d19b11b0bbb375539242ae7f5faa10f69111f485"
+   },
+   "docs/images/banner.png": {
+    "sha256": "09aef0f7b6b138b7f387761163d8976e6a5b3d64f3bb0e233b09cd4e615cf48c"
+   }
+  },
+  "pending_jobs": false,
+  "scope": "recorded-outputs",
+  "version": 1
+ },
  "fingerprint": "cf27c38ed54069e1d1e12ff8750f12a58753756a6ac77576f7e7c7e050d09869",
  "inputs": {
   "description": "Cockpit UI for podman containers",
@@ -67,6 +104,26 @@
    "repository_id": 1362164894,
    "scale": 2,
    "sha256": "09aef0f7b6b138b7f387761163d8976e6a5b3d64f3bb0e233b09cd4e615cf48c"
+  }
+ },
+ "provenance": {
+  "fingerprint": "cf27c38ed54069e1d1e12ff8750f12a58753756a6ac77576f7e7c7e050d09869",
+  "first_run_at": "2026-12-01T07:24:12Z",
+  "last_changed_at": "2026-12-01T07:24:12Z",
+  "last_run_at": "2026-12-01T07:24:12Z",
+  "publisher": "CompleteTech LLC",
+  "run_count": 1,
+  "skill": "github-showcase-skill",
+  "skill_url": "https://github.com/CompleteTech-Skills/github-showcase-skill",
+  "skill_version": "1.0.0",
+  "standard": "ct-std-v1",
+  "surfaces": [
+   "README.md",
+   "docs/images/banner.png"
+  ],
+  "target": {
+   "id": "CompleteTech-Infrastructure/cockpit-podman",
+   "kind": "repo"
   }
  },
  "schema": 1,

@@ -1,3 +1,12 @@
+<!-- showcase:banner:start -->
+<p align="center">
+  <img src="docs/images/banner.png" alt="cockpit-podman by CompleteTech LLC" width="100%">
+</p>
+<!-- showcase:banner:end -->
+
+> [!NOTE]
+> **Fork of [cockpit-project/cockpit-podman](https://github.com/cockpit-project/cockpit-podman)**, kept by CompleteTech LLC. The upstream README follows unchanged; the upstream license applies.
+
 ![Three blue outlined isometric cubes in a triangle cluster, the upper cube with a gold top face, small azure dots, on a pale background](docs/images/banner.png)
 
 > **About this fork.** This is a fork of [cockpit-project/cockpit-podman](https://github.com/cockpit-project/cockpit-podman).
@@ -84,3 +93,21 @@ Translations are refreshed every Tuesday evening (or manually) through the
 [weblate-sync-po.yml](.github/workflows/weblate-sync-po.yml) action.
 Conversely, the PO template is uploaded to weblate every day through the
 [weblate-sync-pot.yml](.github/workflows/weblate-sync-pot.yml) action.
+
+<!-- showcase:credit:start -->
+<!-- generated-by: github-showcase-skill v=1.0.0 std=ct-std-v1 -->
+<p align="center"><sub>README styled with <a href="https://github.com/CompleteTech-Skills/github-showcase-skill">github-showcase-skill</a> by CompleteTech LLC · <a href="https://github.com/CompleteTech-Skills/github-showcase-skill#quick-start">Get the skill</a></sub></p>
+<!-- showcase:credit:end -->
+
+<!-- showcase:footer:start -->
+<p align="center">
+  <a href="https://www.complete.tech">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/CompleteTech-Skills/github-showcase-skill/main/assets/brand/logo-dark.png">
+      <img src="https://raw.githubusercontent.com/CompleteTech-Skills/github-showcase-skill/main/assets/brand/logo.png" alt="CompleteTech LLC" width="200">
+    </picture>
+  </a>
+  <br>
+  Built by <a href="https://www.complete.tech">CompleteTech LLC</a> · Innovation at Every Integration
+</p>
+<!-- showcase:footer:end -->
